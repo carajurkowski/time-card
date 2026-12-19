@@ -1,0 +1,438 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Time Card (demo)</title>
+<style>
+:root {
+  --bg: #f3f4f7; --surface: #ffffff; --sunk: #e9ebf0; --line: #d7dae2;
+  --fg: #1c1f28; --muted: #5d6475; --accent: #2f4fd8; --accent-fg: #ffffff;
+  --j1: #5b4bd6; --j1-soft: #ecebfb;
+  --j2: #c46a12; --j2-soft: #fbf0e3;
+  --j3: #0f8a7e; --j3-soft: #e3f4f2;
+  --warn: #b42318; --warn-soft: #fdecea; --ok: #157f3c;
+  --sans: "Segoe UI", system-ui, -apple-system, Roboto, sans-serif;
+  --mono: ui-monospace, "SF Mono", Menlo, Consolas, monospace;
+}
+@media (prefers-color-scheme: dark) {
+  :root {
+    --bg: #12141b; --surface: #1b1e28; --sunk: #242835; --line: #333849;
+    --fg: #e9ebf2; --muted: #9ca3b6; --accent: #8ea2ff; --accent-fg: #10131c;
+    --j1: #a99cff; --j1-soft: #282447; --j2: #f0a050; --j2-soft: #3a2a17;
+    --j3: #4fd1c1; --j3-soft: #163633;
+    --warn: #ff8a7a; --warn-soft: #3d1d1a; --ok: #5fd38a;
+    color-scheme: dark;
+  }
+}
+* { box-sizing: border-box; }
+body { margin: 0; background: var(--bg); color: var(--fg); font: 15px/1.45 var(--sans); }
+.wrap { max-width: 1120px; margin: 0 auto; padding: 24px 16px 48px; display: grid; gap: 26px; }
+h1, h2, h3 { margin: 0; }
+h1 { font-size: 1.9rem; letter-spacing: -0.01em; }
+h2 { font-size: 1.25rem; }
+.label { font-size: 0.72rem; text-transform: uppercase; letter-spacing: 0.08em; color: var(--muted); font-weight: 600; }
+button, input, select { font: inherit; color: inherit; }
+button { cursor: pointer; }
+:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+header { display: flex; flex-wrap: wrap; align-items: end; justify-content: space-between; gap: 12px 24px; }
+.sub { color: var(--muted); margin-top: 4px; }
+.demo-badge { font-size: 0.8rem; background: var(--sunk); border: 1px solid var(--line); padding: 6px 10px; border-radius: 999px; color: var(--muted); }
+
+.strip { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); background: var(--surface); border: 1px solid var(--line); border-radius: 12px; }
+.strip > div { padding: 14px 18px; display: grid; gap: 2px; min-width: 0; }
+.strip > div + div { border-left: 1px solid var(--line); }
+.big { font-family: var(--mono); font-size: 1.45rem; font-weight: 700; font-variant-numeric: tabular-nums; }
+.small { color: var(--muted); font-size: 0.85rem; }
+.alert .big { color: var(--warn); }
+.clear .big { color: var(--ok); }
+
+.cards { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 16px; }
+.card { background: var(--surface); border: 1px solid var(--line); border-radius: 14px; padding: 18px; display: grid; gap: 14px; align-content: start; position: relative; overflow: hidden; }
+.card::before { content: ""; position: absolute; inset: 0 0 auto 0; height: 4px; background: var(--c); }
+[data-job="j1"] { --c: var(--j1); --c-soft: var(--j1-soft); }
+[data-job="j2"] { --c: var(--j2); --c-soft: var(--j2-soft); }
+[data-job="j3"] { --c: var(--j3); --c-soft: var(--j3-soft); }
+.card-head { display: flex; justify-content: space-between; align-items: baseline; gap: 8px; }
+.card-head h3 { font-size: 1.2rem; }
+.kind { font-size: 0.8rem; color: var(--muted); }
+.clock { display: grid; gap: 8px; background: var(--sunk); border-radius: 10px; padding: 14px; }
+.card.running .clock { background: var(--c-soft); }
+.pill { justify-self: start; font-size: 0.72rem; font-weight: 600; text-transform: uppercase; letter-spacing: 0.06em; padding: 3px 8px; border-radius: 999px; background: var(--surface); color: var(--muted); border: 1px solid var(--line); }
+.card.running .pill { background: var(--c); color: var(--surface); border-color: var(--c); }
+.timer { font-family: var(--mono); font-size: 2rem; font-weight: 700; font-variant-numeric: tabular-nums; line-height: 1.1; }
+.card:not(.running) .timer { color: var(--muted); }
+.field { display: grid; gap: 4px; }
+.field input, .field select { width: 100%; padding: 9px 11px; border: 1px solid var(--line); border-radius: 8px; background: var(--surface); }
+.hint { font-size: 0.8rem; color: var(--warn); }
+.btn { border: 1px solid var(--line); background: var(--surface); padding: 9px 14px; border-radius: 8px; font-weight: 600; }
+.btn:hover { background: var(--sunk); }
+.btn.go { background: var(--c); color: var(--surface); border-color: transparent; width: 100%; padding: 11px; }
+.card.running .btn.go { background: var(--fg); color: var(--bg); }
+.btn.primary { background: var(--accent); color: var(--accent-fg); border-color: transparent; }
+.period { border-top: 1px dashed var(--line); padding-top: 12px; display: grid; gap: 8px; font-size: 0.88rem; }
+.period-nums { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+.period-nums .v { font-family: var(--mono); font-weight: 700; }
+.period-nums .v.warn { color: var(--warn); }
+
+.ledger-head { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 12px; }
+.tools { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+.seg { display: inline-flex; border: 1px solid var(--line); border-radius: 8px; overflow: hidden; background: var(--surface); }
+.seg button { border: 0; background: transparent; padding: 7px 12px; font-size: 0.88rem; }
+.seg button + button { border-left: 1px solid var(--line); }
+.seg button[aria-pressed="true"] { background: var(--fg); color: var(--bg); }
+.toggle { display: inline-flex; align-items: center; gap: 6px; font-size: 0.88rem; padding: 7px 10px; border: 1px solid var(--line); border-radius: 8px; background: var(--surface); cursor: pointer; }
+.editor { background: var(--surface); border: 1px solid var(--accent); border-radius: 12px; padding: 18px; display: grid; gap: 14px; }
+.editor-grid { display: grid; grid-template-columns: 1fr 2fr 1fr 1fr 1fr; gap: 12px; }
+.editor-foot { display: flex; flex-wrap: wrap; gap: 8px; justify-content: space-between; }
+.day { background: var(--surface); border: 1px solid var(--line); border-radius: 12px; overflow: hidden; margin-bottom: 12px; }
+.day-head { display: flex; justify-content: space-between; gap: 12px; padding: 10px 16px; background: var(--sunk); font-size: 0.88rem; }
+.row { display: grid; grid-template-columns: 10rem minmax(0, 1fr) 9.5rem 5rem 8.5rem 2.2rem; gap: 12px; align-items: center; padding: 10px 16px; border-top: 1px solid var(--line); }
+.row:first-of-type { border-top: 0; }
+.job-tag { display: inline-flex; align-items: center; gap: 7px; font-weight: 600; font-size: 0.9rem; }
+.job-tag::before { content: ""; width: 9px; height: 9px; border-radius: 3px; background: var(--c); }
+.task { overflow-wrap: anywhere; min-width: 0; }
+.times, .dur { font-family: var(--mono); font-size: 0.85rem; }
+.times { color: var(--muted); }
+.dur { text-align: right; }
+.logged { display: inline-flex; align-items: center; gap: 6px; font-size: 0.85rem; cursor: pointer; padding: 4px 8px; border-radius: 6px; }
+.logged input { width: 16px; height: 16px; accent-color: var(--ok); margin: 0; }
+.logged.no { background: var(--warn-soft); color: var(--warn); font-weight: 600; }
+.logged.yes { color: var(--ok); }
+.icon-btn { border: 0; background: transparent; padding: 6px; border-radius: 6px; color: var(--muted); }
+.icon-btn:hover { background: var(--sunk); color: var(--fg); }
+.empty { background: var(--surface); border: 1px dashed var(--line); border-radius: 12px; padding: 28px; text-align: center; color: var(--muted); }
+footer { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 12px; align-items: center; color: var(--muted); font-size: 0.85rem; }
+
+@media (max-width: 900px) {
+  .cards { grid-template-columns: 1fr; }
+  .strip { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .strip > div:nth-child(3) { border-left: 0; }
+  .strip > div:nth-child(n+3) { border-top: 1px solid var(--line); }
+  .editor-grid { grid-template-columns: 1fr 1fr; }
+  .editor-grid .wide { grid-column: 1 / -1; }
+  .row { grid-template-columns: minmax(0, 1fr) auto auto; row-gap: 6px; }
+  .row .task { grid-column: 1 / -1; order: 3; }
+  .row .times { order: 4; }
+  .row .logged-cell { order: 5; grid-column: 1 / -1; }
+}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <div>
+      <h1>Time Card</h1>
+      <div class="sub">One place to track hours across several contract jobs</div>
+    </div>
+    <span class="demo-badge">Demo · sample data only</span>
+  </header>
+
+  <section class="strip" aria-label="Totals">
+    <div><span class="label">Today</span><span class="big" id="s-today">0:00</span><span class="small">hours</span></div>
+    <div><span class="label">This week · Mon–Sun</span><span class="big" id="s-week">0:00</span><span class="small">hours</span></div>
+    <div><span class="label">This month</span><span class="big" id="s-month">0:00</span><span class="small">hours</span></div>
+    <div id="s-unlogged-wrap"><span class="label">Not yet logged at the job</span><span class="big" id="s-unlogged">0</span><span class="small" id="s-unlogged-sub"></span></div>
+  </section>
+
+  <section class="cards" id="cards" aria-label="Job timers"></section>
+
+  <section aria-labelledby="ledger-title" style="display:grid;gap:14px">
+    <div class="ledger-head">
+      <h2 id="ledger-title">Work log</h2>
+      <div class="tools">
+        <div class="seg" role="group" aria-label="Filter by job" id="job-filter"></div>
+        <label class="toggle"><input type="checkbox" id="only-unlogged"> Unlogged only</label>
+        <button class="btn primary" type="button" id="add-btn">+ Add time</button>
+      </div>
+    </div>
+
+    <form class="editor" id="editor" hidden>
+      <h3 id="editor-title" style="font-size:1.05rem">Add time</h3>
+      <div class="editor-grid">
+        <div class="field"><label class="label" for="ed-job">Job</label><select id="ed-job"></select></div>
+        <div class="field wide"><label class="label" for="ed-task">Task</label><input id="ed-task" type="text" placeholder="What you worked on" autocomplete="off"></div>
+        <div class="field"><label class="label" for="ed-date">Date</label><input id="ed-date" type="date" required></div>
+        <div class="field"><label class="label" for="ed-start">Start</label><input id="ed-start" type="time" required></div>
+        <div class="field"><label class="label" for="ed-end">End</label><input id="ed-end" type="time" required></div>
+      </div>
+      <div class="hint" id="ed-hint" hidden></div>
+      <div class="editor-foot">
+        <label class="toggle"><input type="checkbox" id="ed-logged"> Already logged at the job</label>
+        <div style="display:flex;gap:8px">
+          <button class="btn" type="button" id="ed-delete" hidden>Delete</button>
+          <button class="btn" type="button" id="ed-cancel">Cancel</button>
+          <button class="btn primary" type="submit">Save</button>
+        </div>
+      </div>
+    </form>
+
+    <div id="ledger"></div>
+  </section>
+
+  <footer>
+    <span>Saved in this browser only. Entries count toward the pay period they started in.</span>
+    <span style="display:flex;gap:8px">
+      <button class="btn" type="button" id="csv-btn">Download CSV</button>
+      <button class="btn" type="button" id="reset-btn">Reset sample data</button>
+    </span>
+  </footer>
+</div>
+
+<script>
+(() => {
+  // ---------- jobs (all fictional) ----------
+  // Each job has its own way of tracking: a plain timer, or a timer that needs a task name first.
+  const JOBS = {
+    j1: { name: "Northwind Labs", kind: "Timer · weekly, Sat–Fri", needsTask: false, placeholder: "Note (optional)" },
+    j2: { name: "Bluebird Review", kind: "Per task · monthly, 10th–9th", needsTask: true, placeholder: "Paste the task name" },
+    j3: { name: "Maple Annotate", kind: "Timer · twice a month", needsTask: false, placeholder: "Note (optional)" },
+  };
+  const ORDER = ["j1", "j2", "j3"];
+  const LS_KEY = "timecard_demo_v1";
+
+  // ---------- dates ----------
+  const pad = (n) => String(n).padStart(2, "0");
+  const d0 = (d) => new Date(d.getFullYear(), d.getMonth(), d.getDate());
+  const addDays = (d, n) => new Date(d.getFullYear(), d.getMonth(), d.getDate() + n);
+  const isoDate = (d) => `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
+  const hhmm = (ms) => { const d = new Date(ms); return `${pad(d.getHours())}:${pad(d.getMinutes())}`; };
+  const fmtMD = (d) => d.toLocaleDateString(undefined, { month: "short", day: "numeric" });
+  const fmtDay = (d) => d.toLocaleDateString(undefined, { weekday: "long", month: "short", day: "numeric" });
+  const fmtTime = (ms) => new Date(ms).toLocaleTimeString(undefined, { hour: "numeric", minute: "2-digit" });
+  const weekStart = (now = new Date()) => addDays(d0(now), -((now.getDay() + 6) % 7));
+
+  // Pay period for each job: [start, end)
+  function period(job, now = new Date()) {
+    const t = d0(now), y = t.getFullYear(), m = t.getMonth(), day = t.getDate();
+    if (job === "j1") { const start = addDays(t, -((t.getDay() + 1) % 7)); return { start, end: addDays(start, 7) }; }
+    if (job === "j2") { const start = day >= 10 ? new Date(y, m, 10) : new Date(y, m - 1, 10); return { start, end: new Date(start.getFullYear(), start.getMonth() + 1, 10) }; }
+    const start = day <= 15 ? new Date(y, m, 1) : new Date(y, m, 16);
+    return { start, end: day <= 15 ? new Date(y, m, 16) : new Date(y, m + 1, 1) };
+  }
+
+  // ---------- helpers ----------
+  const durMs = (e, now = Date.now()) => Math.max(0, (e.end ?? now) - e.start);
+  const hm = (ms) => { const m = Math.floor(ms / 60000); return `${Math.floor(m / 60)}:${pad(m % 60)}`; };
+  const hms = (ms) => { const s = Math.floor(ms / 1000); return `${pad(Math.floor(s / 3600))}:${pad(Math.floor(s / 60) % 60)}:${pad(s % 60)}`; };
+  const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+  const newId = () => "e" + Date.now().toString(36) + Math.random().toString(36).slice(2, 7);
+  const $ = (id) => document.getElementById(id);
+
+  // ---------- sample data, built around today's date so the demo always looks current ----------
+  function sampleData() {
+    const today = d0(new Date());
+    const at = (daysAgo, h, m) => { const d = addDays(today, -daysAgo); d.setHours(h, m, 0, 0); return d.getTime(); };
+    const rows = [
+      ["j1", 0, 9, 0, 10, 45, "Rate chatbot answers for accuracy", false],
+      ["j3", 0, 11, 15, 12, 30, "Compare image pairs", false],
+      ["j2", 1, 13, 0, 14, 40, "Task: Rewrite a help article in plain language", true],
+      ["j1", 1, 9, 30, 11, 30, "Rate chatbot answers for accuracy", true],
+      ["j3", 2, 10, 0, 12, 5, "Label product photos", true],
+      ["j2", 2, 14, 0, 15, 20, "Task: Grade summaries against a rubric", false],
+      ["j1", 3, 8, 45, 10, 15, "Write test prompts", true],
+      ["j2", 4, 9, 0, 11, 0, "Task: Check citations in long answers", true],
+      ["j3", 5, 13, 30, 15, 0, "Compare image pairs", true],
+      ["j1", 6, 10, 0, 12, 0, "Review flagged answers", true],
+      ["j2", 8, 9, 30, 10, 50, "Task: Score tone and clarity", true],
+      ["j3", 9, 14, 0, 16, 10, "Label product photos", true],
+    ];
+    return rows.map(([job, ago, sh, sm, eh, em, task, logged]) =>
+      ({ id: newId(), job, task, start: at(ago, sh, sm), end: at(ago, eh, em), logged }));
+  }
+
+  // ---------- state ----------
+  let entries = new Map();
+  let filterJob = "all", onlyUnlogged = false, editingId = null;
+
+  function load() {
+    let data = null;
+    try { data = JSON.parse(localStorage.getItem(LS_KEY)); } catch {}
+    if (!Array.isArray(data)) data = sampleData();
+    entries = new Map(data.map((e) => [e.id, e]));
+    persist();
+  }
+  function persist() { try { localStorage.setItem(LS_KEY, JSON.stringify([...entries.values()])); } catch {} }
+  const list = () => [...entries.values()].sort((a, b) => b.start - a.start);
+  const runningFor = (job) => list().find((e) => e.job === job && e.end == null);
+  function save(e) { entries.set(e.id, e); persist(); renderAll(); }
+  function remove(id) { entries.delete(id); persist(); renderAll(); }
+
+  // ---------- job cards ----------
+  function buildCards() {
+    ORDER.forEach((job) => {
+      const J = JOBS[job];
+      const card = document.createElement("article");
+      card.className = "card"; card.dataset.job = job;
+      card.innerHTML = `
+        <div class="card-head"><h3>${J.name}</h3></div>
+        <div class="kind">${J.kind}</div>
+        <div class="clock">
+          <span class="pill" data-k="pill">Idle</span>
+          <div class="timer" data-k="timer">00:00:00</div>
+        </div>
+        <form class="field" data-k="form" autocomplete="off">
+          <input type="text" aria-label="${J.placeholder}" placeholder="${J.placeholder}">
+          <span class="hint" data-k="hint" hidden>Paste the task name first, then start.</span>
+          <button class="btn go" type="submit" data-k="go" style="margin-top:6px">Start timer</button>
+        </form>
+        <div class="period">
+          <div data-k="dates"></div>
+          <div class="period-nums">
+            <div><span class="label">Hours this period</span><div class="v" data-k="hours"></div></div>
+            <div><span class="label">Not logged yet</span><div class="v" data-k="unlogged"></div></div>
+          </div>
+        </div>`;
+      const form = card.querySelector("[data-k=form]");
+      form.addEventListener("submit", (ev) => {
+        ev.preventDefault();
+        const input = form.querySelector("input");
+        const run = runningFor(job);
+        if (run) { save({ ...run, end: Date.now() }); input.value = ""; return; }
+        const task = input.value.trim();
+        if (J.needsTask && !task) { form.querySelector("[data-k=hint]").hidden = false; input.focus(); return; }
+        form.querySelector("[data-k=hint]").hidden = true;
+        save({ id: newId(), job, task, start: Date.now(), end: null, logged: false });
+      });
+      $("cards").appendChild(card);
+    });
+  }
+
+  function renderCards() {
+    const now = Date.now();
+    ORDER.forEach((job) => {
+      const card = document.querySelector(`.card[data-job="${job}"]`);
+      const q = (k) => card.querySelector(`[data-k=${k}]`);
+      const run = runningFor(job);
+      card.classList.toggle("running", !!run);
+      q("pill").textContent = run ? "Running" : "Idle";
+      q("timer").textContent = hms(run ? durMs(run, now) : 0);
+      q("go").textContent = run ? "Stop timer" : "Start timer";
+      const p = period(job);
+      const inP = list().filter((e) => e.job === job && e.start >= p.start.getTime() && e.start < p.end.getTime());
+      const total = inP.reduce((s, e) => s + durMs(e, now), 0);
+      const unl = inP.filter((e) => !e.logged && e.end != null).length;
+      q("dates").textContent = `Pay period: ${fmtMD(p.start)} – ${fmtMD(addDays(p.end, -1))}`;
+      q("hours").textContent = hm(total);
+      q("unlogged").textContent = unl;
+      q("unlogged").classList.toggle("warn", unl > 0);
+    });
+  }
+
+  function renderStrip() {
+    const now = new Date(), t = d0(now).getTime(), w = weekStart(now).getTime(), m = new Date(now.getFullYear(), now.getMonth(), 1).getTime();
+    const sum = (from) => list().filter((e) => e.start >= from).reduce((s, e) => s + durMs(e), 0);
+    $("s-today").textContent = hm(sum(t));
+    $("s-week").textContent = hm(sum(w));
+    $("s-month").textContent = hm(sum(m));
+    const unl = list().filter((e) => !e.logged && e.end != null).length;
+    $("s-unlogged").textContent = unl;
+    $("s-unlogged-sub").textContent = unl ? "entries to copy into the job's own system" : "All caught up";
+    $("s-unlogged-wrap").className = unl ? "alert" : "clear";
+  }
+
+  function renderFilter() {
+    const seg = $("job-filter");
+    seg.innerHTML = "";
+    [["all", "All"], ...ORDER.map((j) => [j, JOBS[j].name])].forEach(([k, label]) => {
+      const b = document.createElement("button");
+      b.type = "button"; b.textContent = label; b.setAttribute("aria-pressed", String(filterJob === k));
+      b.addEventListener("click", () => { filterJob = k; renderFilter(); renderLedger(); });
+      seg.appendChild(b);
+    });
+  }
+
+  function renderLedger() {
+    const wrap = $("ledger");
+    const rows = list().filter((e) => (filterJob === "all" || e.job === filterJob) && (!onlyUnlogged || !e.logged));
+    if (!rows.length) { wrap.innerHTML = `<div class="empty">Nothing to show here.</div>`; return; }
+    const byDay = new Map();
+    rows.forEach((e) => { const k = isoDate(new Date(e.start)); if (!byDay.has(k)) byDay.set(k, []); byDay.get(k).push(e); });
+    wrap.innerHTML = "";
+    byDay.forEach((items) => {
+      const total = items.reduce((s, e) => s + durMs(e), 0);
+      const day = document.createElement("div");
+      day.className = "day";
+      day.innerHTML = `<div class="day-head"><strong>${fmtDay(new Date(items[0].start))}</strong><span class="times">${hm(total)}</span></div>`;
+      items.forEach((e) => {
+        const row = document.createElement("div");
+        row.className = "row"; row.dataset.job = e.job;
+        const live = e.end == null;
+        row.innerHTML = `
+          <span class="job-tag" data-job="${e.job}">${JOBS[e.job].name}</span>
+          <span class="task">${e.task ? esc(e.task) : '<em style="color:var(--muted)">No note</em>'}</span>
+          <span class="times">${fmtTime(e.start)} – ${live ? "now" : fmtTime(e.end)}</span>
+          <span class="dur">${hm(durMs(e))}</span>
+          <span class="logged-cell">${live ? '<span class="small">Running…</span>' :
+            `<label class="logged ${e.logged ? "yes" : "no"}"><input type="checkbox" ${e.logged ? "checked" : ""}> ${e.logged ? "Logged" : "Not logged"}</label>`}</span>
+          <button class="icon-btn" type="button" aria-label="Edit entry" title="Edit">✎</button>`;
+        const cb = row.querySelector(".logged input");
+        if (cb) cb.addEventListener("change", () => save({ ...e, logged: cb.checked }));
+        row.querySelector(".icon-btn").addEventListener("click", () => openEditor(e.id));
+        day.appendChild(row);
+      });
+      wrap.appendChild(day);
+    });
+  }
+
+  // ---------- editor ----------
+  function openEditor(id) {
+    editingId = id || null;
+    const e = id ? entries.get(id) : null;
+    const now = new Date();
+    $("editor-title").textContent = e ? "Edit time" : "Add time";
+    $("ed-job").value = e ? e.job : ORDER[0];
+    $("ed-task").value = e ? e.task : "";
+    $("ed-date").value = isoDate(e ? new Date(e.start) : now);
+    $("ed-start").value = e ? hhmm(e.start) : "09:00";
+    $("ed-end").value = e && e.end ? hhmm(e.end) : "10:00";
+    $("ed-logged").checked = e ? !!e.logged : false;
+    $("ed-delete").hidden = !e;
+    $("ed-hint").hidden = true;
+    $("editor").hidden = false;
+    $("ed-task").focus();
+  }
+  function closeEditor() { $("editor").hidden = true; editingId = null; }
+
+  $("ed-job").innerHTML = ORDER.map((j) => `<option value="${j}">${JOBS[j].name}</option>`).join("");
+  $("editor").addEventListener("submit", (ev) => {
+    ev.preventDefault();
+    const [y, mo, d] = $("ed-date").value.split("-").map(Number);
+    const toMs = (v) => { const [h, mi] = v.split(":").map(Number); return new Date(y, mo - 1, d, h, mi).getTime(); };
+    const start = toMs($("ed-start").value), end = toMs($("ed-end").value);
+    if (end <= start) { $("ed-hint").textContent = "The end time needs to be after the start time."; $("ed-hint").hidden = false; return; }
+    const prev = editingId ? entries.get(editingId) : null;
+    save({ id: prev ? prev.id : newId(), job: $("ed-job").value, task: $("ed-task").value.trim(), start, end, logged: $("ed-logged").checked });
+    closeEditor();
+  });
+  $("ed-cancel").addEventListener("click", closeEditor);
+  $("ed-delete").addEventListener("click", () => { if (editingId) remove(editingId); closeEditor(); });
+  $("add-btn").addEventListener("click", () => openEditor(null));
+  $("only-unlogged").addEventListener("change", (ev) => { onlyUnlogged = ev.target.checked; renderLedger(); });
+
+  // ---------- CSV + reset ----------
+  $("csv-btn").addEventListener("click", () => {
+    const q = (s) => `"${String(s).replace(/"/g, '""')}"`;
+    const lines = [["Job", "Task", "Date", "Start", "End", "Hours", "Logged at job"].join(",")];
+    list().filter((e) => e.end != null).reverse().forEach((e) =>
+      lines.push([q(JOBS[e.job].name), q(e.task), isoDate(new Date(e.start)), hhmm(e.start), hhmm(e.end), (durMs(e) / 3600000).toFixed(2), e.logged ? "yes" : "no"].join(",")));
+    const a = document.createElement("a");
+    a.href = URL.createObjectURL(new Blob([lines.join("\n")], { type: "text/csv" }));
+    a.download = `time-card-${isoDate(new Date())}.csv`;
+    a.click();
+  });
+  $("reset-btn").addEventListener("click", () => {
+    entries = new Map(sampleData().map((e) => [e.id, e])); persist(); renderAll();
+  });
+
+  function renderAll() { renderStrip(); renderCards(); renderLedger(); }
+
+  load();
+  buildCards();
+  renderFilter();
+  renderAll();
+  setInterval(() => { if (ORDER.some(runningFor)) { renderStrip(); renderCards(); } }, 1000);
+})();
+</script>
+</body>
+</html>
